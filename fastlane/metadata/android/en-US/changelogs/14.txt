@@ -1,0 +1,1 @@
+First public release. Battery, ANC, EQ, gestures, widget, low-battery alerts, battery history, dark theme, English and Persian.

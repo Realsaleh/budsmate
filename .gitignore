@@ -1,0 +1,19 @@
+# Build outputs
+build/
+*.apk
+*.idsig
+*.dex
+*.class
+
+# Signing keys — never commit
+*.keystore
+*.jks
+
+# Logs and personal data
+*.log
+freebuds-log.txt
+
+# OS / editor
+.DS_Store
+.idea/
+*.iml

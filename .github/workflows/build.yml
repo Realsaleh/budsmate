@@ -1,0 +1,100 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege by default. Only the tag-only release job below
+# gets contents: write (to attach the APK to the GitHub Release).
+permissions:
+  contents: read
+
+jobs:
+  # Normal builds (push to main, pull requests, manual dispatch):
+  # read-only token and NO signing secrets are exposed to this job,
+  # so PR code can never reach the release key. The APK is signed
+  # with a throwaway debug key generated on the runner.
+  build:
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android platform and build-tools
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Run unit tests
+        run: bash test.sh
+
+      - name: Build APK (debug-signed, no secrets in this job)
+        run: bash build.sh
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: budsmate-apk
+          path: budsmate.apk
+          if-no-files-found: error
+
+  # Release builds: version tags only. This is the only job that sees
+  # the signing secrets and the only job with a write token.
+  # REQUIRE_RELEASE_SIGNING=1 makes the build FAIL if the secrets are
+  # missing, instead of silently publishing a debug-signed release.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android platform and build-tools
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Run unit tests
+        run: bash test.sh
+
+      - name: Build release APK (signing secrets required)
+        env:
+          REQUIRE_RELEASE_SIGNING: "1"
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: bash build.sh
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: budsmate-apk
+          path: budsmate.apk
+          if-no-files-found: error
+
+      - name: Attach APK to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: budsmate.apk
+          generate_release_notes: true

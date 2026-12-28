@@ -1,0 +1,26 @@
+Categories:
+  - Multimedia
+License: MIT
+AuthorName: Salehn
+AuthorEmail: contact@salehn.ir
+SourceCode: https://github.com/Realsaleh/budsmate
+IssueTracker: https://github.com/Realsaleh/budsmate/issues
+Changelog: https://github.com/Realsaleh/budsmate/releases
+
+AutoName: BudsMate
+
+RepoType: git
+Repo: https://github.com/Realsaleh/budsmate.git
+
+Builds:
+  - versionName: 2.6.0
+    versionCode: 14
+    commit: v2.6.0
+    build:
+      - export ANDROID_HOME=$$SDK$$ && bash build.sh
+    output: budsmate.apk
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 2.6.0
+CurrentVersionCode: 14

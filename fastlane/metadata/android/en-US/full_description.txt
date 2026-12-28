@@ -1,0 +1,17 @@
+BudsMate is a small, unofficial companion app for Huawei FreeBuds earbuds. I built it because the official app wants an account and is heavier than it needs to be for checking a battery level.
+
+Connect your earbuds and BudsMate detects the model and shows only the features that model actually has:
+
+* Battery for left bud, right bud and case, with a home screen widget, low-battery alerts and a usage history chart
+* Noise cancelling and awareness modes on models that support them
+* Equalizer presets, and a 10-band manual EQ on models that support it
+* Touch gesture settings (double tap, triple tap, long press, swipe, pinch, depending on the model)
+* Low latency mode, wear detection and dual-device connection where supported
+* Find my earbuds ringing
+* Dark theme, English and Persian interface (follows your phone language)
+
+It works on Android 5 and up, phones and tablets, and needs no Google services and no account. The only network use is an optional manual update check against GitHub.
+
+FreeBuds SE 2 is tested on real hardware. Other models (SE 3/4, Pro series, 4i/5i/6i/7i, Studio, FreeClip and more) follow the documented protocol but are not yet hardware-tested; the built-in report log helps debug them.
+
+BudsMate is not affiliated with Huawei. Firmware updates still need the official app.

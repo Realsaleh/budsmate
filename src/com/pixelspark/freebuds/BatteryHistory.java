@@ -50,11 +50,17 @@ public final class BatteryHistory {
             String[] f = part.split(",");
             if (f.length != 4) continue;
             try {
-                out.add(new Sample(Long.parseLong(f[0]), Integer.parseInt(f[1]),
-                        Integer.parseInt(f[2]), Integer.parseInt(f[3])));
+                long t = Long.parseLong(f[0]);
+                int l = Integer.parseInt(f[1]);
+                int r = Integer.parseInt(f[2]);
+                int c = Integer.parseInt(f[3]);
+                if (t <= 0 || !valid(l) || !valid(r) || !valid(c)) continue;
+                out.add(new Sample(t, l, r, c));
             } catch (NumberFormatException ignored) {}
         }
         while (out.size() > MAX_SAMPLES) out.remove(0);
         return out;
     }
+
+    private static boolean valid(int v) { return v >= -1 && v <= 100; }
 }

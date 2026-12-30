@@ -337,7 +337,8 @@ public final class SppClient {
 
     public boolean send(byte[] data, String label) {
         OutputStream o;
-        synchronized (lock) { o = out; }
+        final int gen;
+        synchronized (lock) { o = out; gen = generation; }
         if (!isConnected() || o == null) {
             listener.onLog("ارسال «" + label + "» رد شد؛ وضعیت: " + getState().labelFa());
             return false;
@@ -352,6 +353,11 @@ public final class SppClient {
         } catch (IOException e) {
             listener.onLog("خطای ارسال " + label + ": " + e.getMessage()
                     + "؛ اتصال مرده فرض می‌شود");
+            // Only tear down if this is still the current connection;
+            // a stale stream must not disconnect a newer session.
+            synchronized (lock) {
+                if (gen != generation || out != o) return false;
+            }
             disconnect("خطای ارسال");
             return false;
         }

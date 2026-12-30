@@ -15,7 +15,19 @@ public final class VersionCompare {
     }
 
     public static boolean isNewer(String candidate, String current) {
-        return candidate != null && compare(candidate, current) > 0;
+        if (candidate == null) return false;
+        int c = compare(candidate, current);
+        if (c != 0) return c > 0;
+        // Same core version: a pre-release (2.6.1-beta) is not newer
+        // than the release, and the release is newer than a pre-release.
+        return isPrerelease(current) && !isPrerelease(candidate);
+    }
+
+    private static boolean isPrerelease(String v) {
+        if (v == null) return false;
+        String s = v.trim();
+        int dash = s.indexOf('-');
+        return dash >= 0 && dash < s.length() - 1;
     }
 
     private static int[] parse(String v) {
@@ -27,7 +39,9 @@ public final class VersionCompare {
         String[] parts = s.split("\\.");
         int[] out = new int[parts.length];
         for (int i = 0; i < parts.length; i++) {
-            try { out[i] = Integer.parseInt(parts[i].replaceAll("[^0-9]", "")); }
+            String digits = parts[i].replaceAll("[^0-9]", "");
+            if (digits.length() > 9) digits = digits.substring(0, 9);
+            try { out[i] = digits.isEmpty() ? 0 : Integer.parseInt(digits); }
             catch (Exception e) { out[i] = 0; }
         }
         return out;

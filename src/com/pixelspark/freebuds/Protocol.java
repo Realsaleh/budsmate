@@ -110,9 +110,15 @@ public final class Protocol {
         ByteArrayOutputStream body = new ByteArrayOutputStream();
         body.write((command >> 8) & 0xFF);
         body.write(command & 0xFF);
+        if (typeValuePairs.length % 2 != 0) {
+            throw new IllegalArgumentException("type/value pairs required");
+        }
         for (int i = 0; i + 1 < typeValuePairs.length; i += 2) {
             int type = (Integer) typeValuePairs[i];
             byte[] value = (byte[]) typeValuePairs[i + 1];
+            if (type < 0 || type > 255 || value == null || value.length > 255) {
+                throw new IllegalArgumentException("TLV type/value out of range");
+            }
             body.write(type & 0xFF);
             body.write(value.length & 0xFF);
             body.write(value, 0, value.length);
@@ -183,7 +189,7 @@ public final class Protocol {
                 if (buf.length - pos < 4) break;
                 int length = ((buf[pos + 1] & 0xFF) << 8) | (buf[pos + 2] & 0xFF);
                 int total = 3 + length + 2; // magic+len, flag+body, crc
-                if (length < 3 || length > 4096) { pos++; continue; }
+                if (length < 3 || length > 4096 || buf[pos + 3] != 0) { pos++; continue; }
                 if (buf.length - pos < total) break;
                 int crcExpected = ((buf[pos + total - 2] & 0xFF) << 8) | (buf[pos + total - 1] & 0xFF);
                 int crcActual = crc16Xmodem(buf, pos, total - 2);
@@ -211,7 +217,12 @@ public final class Protocol {
                 pos += total;
             }
             buffer.reset();
-            if (pos < buf.length) buffer.write(buf, pos, buf.length - pos);
+            // Never retain more than one maximum-size incomplete frame:
+            // a peer streaming endless partial/garbage data must not be
+            // able to grow this buffer without bound.
+            if (pos < buf.length && buf.length - pos <= 4101) {
+                buffer.write(buf, pos, buf.length - pos);
+            }
             return out;
         }
     }
@@ -219,6 +230,8 @@ public final class Protocol {
     public static final class Battery {
         public int left = -1, right = -1, caseLevel = -1, global = -1;
         public boolean charging = false;
+        public boolean chargingLeft = false, chargingRight = false,
+                chargingCase = false;
         public boolean hasData() { return left >= 0 || right >= 0 || caseLevel >= 0 || global >= 0; }
     }
 
@@ -226,16 +239,25 @@ public final class Protocol {
     public static Battery parseBattery(Frame f) {
         Battery b = new Battery();
         byte[] p1 = f.param(1);
-        if (p1.length == 1) b.global = p1[0] & 0xFF;
+        if (p1.length == 1) b.global = level(p1[0]);
         byte[] p2 = f.param(2);
         if (p2.length == 3) {
-            b.left = p2[0] & 0xFF;
-            b.right = p2[1] & 0xFF;
-            b.caseLevel = p2[2] & 0xFF;
+            b.left = level(p2[0]);
+            b.right = level(p2[1]);
+            b.caseLevel = level(p2[2]);
         }
         byte[] p3 = f.param(3);
-        for (byte v : p3) if (v == 1) b.charging = true;
+        // Charging flags are per component (left, right, case).
+        if (p3.length > 0) b.chargingLeft = p3[0] == 1;
+        if (p3.length > 1) b.chargingRight = p3[1] == 1;
+        if (p3.length > 2) b.chargingCase = p3[2] == 1;
+        b.charging = b.chargingLeft || b.chargingRight || b.chargingCase;
         return b;
+    }
+
+    private static int level(byte v) {
+        int n = v & 0xFF;
+        return n <= 100 ? n : -1; // 0xFF etc. mean "unknown"
     }
 
     /** Current EQ preset id from 0x2B4A response, or -1. */

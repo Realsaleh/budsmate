@@ -269,6 +269,45 @@ public class ProtocolTest {
                 VersionCompare.isNewer("v2.5.1", "2.5.0"), true);
         check("v2.10 newer than 2.9", VersionCompare.isNewer("v2.10", "2.9"), true);
 
+        // Malformed-input hardening
+        byte[] badFlag = resp.clone();
+        badFlag[3] = 0x01;
+        int crc = Protocol.crc16Xmodem(badFlag, 0, badFlag.length - 2);
+        badFlag[badFlag.length - 2] = (byte) (crc >> 8);
+        badFlag[badFlag.length - 1] = (byte) crc;
+        check("nonzero transport flag rejected",
+                new Protocol.Parser().feed(badFlag, 0, badFlag.length).size(), 0);
+        Protocol.Parser flood = new Protocol.Parser();
+        byte[] partial = new byte[100000];
+        partial[0] = 0x5A; partial[1] = 0x10; partial[2] = 0x00; // len 4096
+        flood.feed(partial, 0, partial.length);
+        check("parser recovers after oversized partial flood",
+                flood.feed(resp, 0, resp.length).size(), 1);
+        boolean threw = false;
+        try { Protocol.buildFrame(0x0108, 1, new byte[300]); }
+        catch (IllegalArgumentException e) { threw = true; }
+        check("oversized TLV value rejected", threw, true);
+        byte[] unknownBatt = Protocol.buildFrame(Protocol.CMD_BATTERY_NOTIFY,
+                2, new byte[]{(byte) 0xFF, 50, (byte) 0xFF},
+                3, new byte[]{0, 1, 0});
+        Protocol.Battery ub = Protocol.parseBattery(new Protocol.Parser()
+                .feed(unknownBatt, 0, unknownBatt.length).get(0));
+        check("battery 0xFF means unknown", ub.left, -1);
+        check("battery valid side kept", ub.right, 50);
+        check("charging is per component", ub.chargingRight && !ub.chargingLeft, true);
+        check("prerelease not newer than release",
+                VersionCompare.isNewer("v2.6.1-beta", "2.6.1"), false);
+        check("release newer than prerelease",
+                VersionCompare.isNewer("v2.6.1", "2.6.1-beta"), true);
+        check("huge version number does not crash",
+                VersionCompare.isNewer("v999999999999.0", "2.6.0"), true);
+        check("history rejects out-of-range levels",
+                BatteryHistory.decode("1000,255,50,50;2000,50,50,50").size(), 1);
+        check("FreeClip counts as supported family",
+                ModelSupport.isFreeBuds("HUAWEI FreeClip"), true);
+        check("FreeLace counts as supported family",
+                ModelSupport.isFreeBuds("HUAWEI FreeLace Pro"), true);
+
         System.out.println(failures == 0 ? "ALL TESTS PASSED" : failures + " FAILURES");
         if (failures > 0) System.exit(1);
     }

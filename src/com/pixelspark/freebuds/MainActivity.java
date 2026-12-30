@@ -197,6 +197,7 @@ public class MainActivity extends Activity implements SppClient.Listener {
     @Override
     protected void onDestroy() {
         try { unregisterReceiver(receiver); } catch (Exception ignored) {}
+        ui.removeCallbacksAndMessages(null);
         stopBatteryTimer();
         cancelBatteryNotification();
         if (spp != null) spp.disconnect("بستن اپ");
@@ -922,7 +923,7 @@ public class MainActivity extends Activity implements SppClient.Listener {
         if (bonded != null) {
             for (BluetoothDevice d : bonded) {
                 String name = safeName(d);
-                boolean isBuds = name.toLowerCase(Locale.US).contains("freebuds");
+                boolean isBuds = ModelSupport.isFreeBuds(name);
                 addDeviceRow(d, name + "  (" + s(R.string.paired_suffix) + ")");
                 if (isBuds && freebuds == null) freebuds = d;
             }
@@ -957,6 +958,14 @@ public class MainActivity extends Activity implements SppClient.Listener {
 
     @SuppressLint("MissingPermission")
     private void select(BluetoothDevice d) {
+        // Never retarget the model/settings to another device while a
+        // connection to the current one is live or in progress.
+        if (spp != null && spp.getState() != ConnState.IDLE
+                && selected != null
+                && !selected.getAddress().equals(d.getAddress())) {
+            toast(s(R.string.current_state, stateLabel(spp.getState())));
+            return;
+        }
         selected = d;
         detectedModel = safeName(d);
         if (titleText != null && ModelSupport.isFreeBuds(detectedModel)) {
@@ -1181,6 +1190,8 @@ showHint(s(R.string.repair_hint));
     @SuppressLint("MissingPermission")
     private void profileConnectDisconnect(final boolean connect) {
         if (selected == null || adapter == null) return;
+        if (connect && selected.getBondState() != BluetoothDevice.BOND_BONDED) return;
+        final BluetoothDevice device = selected;
         final int[] profiles = {BluetoothProfile.A2DP, BluetoothProfile.HEADSET};
         final String[] names = {"A2DP (صدا)", "Headset (مکالمه)"};
         for (int i = 0; i < profiles.length; i++) {
@@ -1190,7 +1201,7 @@ showHint(s(R.string.repair_hint));
                     try {
                         Method m = proxy.getClass().getMethod(
                                 connect ? "connect" : "disconnect", BluetoothDevice.class);
-                        Object r = m.invoke(proxy, selected);
+                        Object r = m.invoke(proxy, device);
                         log((connect ? "اتصال" : "قطع") + " پروفایل " + name
                                 + " نتیجه: " + r);
                     } catch (Exception e) {
@@ -1414,12 +1425,12 @@ showHint(s(R.string.repair_hint));
                 lbl.setLayoutParams(new LinearLayout.LayoutParams(dp(28), -2));
                 row.addView(lbl);
                 SeekBar bar = new SeekBar(this);
-                bar.setMax(60);
-                bar.setProgress(customBands[i] / 2 + 30);
+                bar.setMax(120);
+                bar.setProgress(customBands[i] + 60);
                 bar.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f));
                 bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                     @Override public void onProgressChanged(SeekBar sb, int p, boolean user) {
-                        customBands[band] = (p - 30) * 2;
+                        customBands[band] = p - 60;
                     }
                     @Override public void onStartTrackingTouch(SeekBar sb) {}
                     @Override public void onStopTrackingTouch(SeekBar sb) {}
@@ -1928,7 +1939,7 @@ showHint(s(R.string.repair_hint));
         }
     }
 
-    private String pct(int v) { return v < 0 ? "—" : v + pctSign(); }
+    private String pct(int v) { return v < 0 || v > 100 ? "—" : v + pctSign(); }
 
     private void cancelBatteryNotification() {
         try {
@@ -1954,9 +1965,9 @@ showHint(s(R.string.repair_hint));
         if (f.command == Protocol.CMD_BATTERY_READ || f.command == Protocol.CMD_BATTERY_NOTIFY) {
             Protocol.Battery b = Protocol.parseBattery(f);
             if (b.hasData()) {
-                setBattery(leftPct, leftBar, b.left, b.charging);
-                setBattery(rightPct, rightBar, b.right, b.charging);
-                setBattery(casePct, caseBar, b.caseLevel, b.charging);
+                setBattery(leftPct, leftBar, b.left, b.chargingLeft);
+                setBattery(rightPct, rightBar, b.right, b.chargingRight);
+                setBattery(casePct, caseBar, b.caseLevel, b.chargingCase);
                 chargingText.setText(b.charging ? s(R.string.charging_status) : "");
                 setStatus(s(R.string.connected_updated));
                 showBatteryNotification(b.left, b.right, b.caseLevel);
@@ -2029,7 +2040,8 @@ showHint(s(R.string.repair_hint));
                 if (firmwareText != null && !sw.isEmpty()) {
                     firmwareText.setText(s(R.string.firmware_row, sw));
                 }
-                if (!model.isEmpty()) {
+                if (!model.isEmpty()
+                        && ModelSupport.detect(model) != ModelSupport.Model.UNKNOWN) {
                     detectedModel = model;
                     if (titleText != null) titleText.setText(model);
                     updateModelNote();
@@ -2200,7 +2212,15 @@ showHint(s(R.string.repair_hint));
 
     private static final int LOG_MAX_CHARS = 30000;
 
-    private void log(String line) {
+    private void log(final String line) {
+        // Callers include background threads (update check, profile
+        // callbacks); the log view may only be touched on the UI thread.
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            ui.post(new Runnable() {
+                @Override public void run() { log(line); }
+            });
+            return;
+        }
         // Central privacy gate: no full MAC address ever reaches the
         // diagnostic log (which users may share), from any caller.
         String safeLine = Privacy.maskMacAddresses(line);
@@ -2375,6 +2395,7 @@ showHint(s(R.string.repair_hint));
                 final String found = tag;
                 ui.post(new Runnable() {
                     @Override public void run() {
+                        if (isFinishing() || isDestroyed()) return;
                         if (found == null || found.isEmpty()) {
                             toast(s(R.string.update_failed));
                         } else if (VersionCompare.isNewer(found, current)) {

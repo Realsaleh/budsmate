@@ -66,7 +66,8 @@ log from the Report tab attached. MAC addresses are masked in that log.
 | Model | ANC | EQ | Gestures | Wear detection | Dual-device | Low latency |
 |---|---|---|---|---|---|---|
 | SE 2 (tested) | | presets | double / triple / long | | | yes |
-| SE / SE 3 | | presets | double / triple / long | SE only | | SE 3 |
+| SE | | presets | double / long | yes | | |
+| SE 3 | | presets | double / triple / long | | | yes |
 | SE 4 ANC | yes, with levels | presets + custom | double / triple / long | | | yes |
 | Pro | yes, with levels | | double / long / pinch | yes | yes | |
 | Pro 2 | yes, with levels | presets | double / triple / long / swipe / pinch | yes | yes | |
@@ -131,8 +132,9 @@ first in that case.
 
 The app collects nothing. It only opens its Bluetooth control channel to
 earbuds that are already paired with the phone, tries the secure
-(authenticated and encrypted) socket first, and only auto-connects after a
-pairing you started inside the app. The diagnostic log masks MAC
+(authenticated and encrypted) socket first, and auto-connects only to a
+paired FreeBuds device it finds when the app opens (or right after a
+pairing you started inside the app). The diagnostic log masks MAC
 addresses and never records the names of nearby devices; it stays on the
 phone unless you share it yourself. Strings that come from the device,
 like the model name and firmware version, are cleaned up before being

@@ -35,7 +35,7 @@ rm -rf build && mkdir -p build/classes build/dex build/gen
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -o build/app-unsigned.apk -I "$ANDROID_JAR" \
   --manifest AndroidManifest.xml -A assets build/res.zip --java build/gen \
-  --min-sdk-version 21 --target-sdk-version 34 --version-code 14 --version-name 2.6.0
+  --min-sdk-version 21 --target-sdk-version 34 --version-code 15 --version-name 2.6.1
 
 # Filter the harmless bootstrap-classpath warning but preserve the real
 # javac exit code: a compile failure must fail the build.

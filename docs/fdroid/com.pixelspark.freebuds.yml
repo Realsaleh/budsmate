@@ -13,6 +13,13 @@ RepoType: git
 Repo: https://github.com/Realsaleh/budsmate.git
 
 Builds:
+  - versionName: 2.6.1
+    versionCode: 15
+    commit: v2.6.1
+    build:
+      - export ANDROID_HOME=$$SDK$$ && bash build.sh
+    output: budsmate.apk
+
   - versionName: 2.6.0
     versionCode: 14
     commit: v2.6.0
@@ -22,5 +29,5 @@ Builds:
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 2.6.0
-CurrentVersionCode: 14
+CurrentVersion: 2.6.1
+CurrentVersionCode: 15

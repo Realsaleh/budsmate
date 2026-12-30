@@ -8,7 +8,7 @@ Prepared, not submitted yet. Submission needs the maintainer's approval.
 - No proprietary dependencies: pure Java, no Gradle, no Google Play services, no Firebase, no tracking or ads libraries. Only Android SDK build tools (aapt2, javac, d8, zipalign, apksigner).
 - Anti-features: none. No ads, no tracking, no non-free network services. The only network use is an optional, manual update check against the GitHub releases API, triggered by the user from the About screen.
 - Source is complete and builds from a clean checkout with `bash build.sh` (needs JDK 17 and Android SDK build-tools 34). Without signing secrets it produces a debug-signed APK; F-Droid signs with its own key as usual.
-- Metadata: fastlane structure in `fastlane/metadata/android/` (en-US and fa), icon 512x512, screenshots, changelog for versionCode 14.
+- Metadata: fastlane structure in `fastlane/metadata/android/` (en-US and fa), icon 512x512, screenshots, changelogs for versionCodes 14 and 15.
 
 ## fdroiddata merge request text
 

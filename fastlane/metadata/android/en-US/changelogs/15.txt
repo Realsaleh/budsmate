@@ -1,0 +1,1 @@
+Bug-fix release: safer handling of malformed Bluetooth data, correct battery and charging display, FreeClip/FreeLace/HONOR auto-connect detection, and fixes for the custom EQ slider and update check.

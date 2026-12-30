@@ -2319,7 +2319,7 @@ showHint(s(R.string.repair_hint));
                     .getPackageInfo(getPackageName(), 0).versionName;
             if (v != null && v.length() > 0) return v;
         } catch (Exception ignored) { }
-        return "2.6.0";
+        return "2.6.1";
     }
 
     private void contactDeveloper() {
